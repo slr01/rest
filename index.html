@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rest</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #fff;
+    user-select: none;
+  }
+
+  /* ---------- Scene ---------- */
+  #scene {
+    position: fixed;
+    inset: 0;
+    transition: background 2s ease;
+  }
+
+  /* Time-of-day backgrounds */
+  .tod-dawn  { background: linear-gradient(to bottom, #f7c59f 0%, #f2a07b 25%, #e08e8e 55%, #6c6890 100%); }
+  .tod-day   { background: linear-gradient(to bottom, #5fb7e6 0%, #87ceeb 50%, #b6e0f0 100%); }
+  .tod-dusk  { background: linear-gradient(to bottom, #2c3e6b 0%, #6e4a7e 40%, #d96a5b 75%, #f0a36b 100%); }
+  .tod-night { background: linear-gradient(to bottom, #0a1128 0%, #1c2541 60%, #2a3e5c 100%); }
+
+  /* Stars (only visible at night) */
+  .stars {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 2s ease;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, #fff, transparent),
+      radial-gradient(1px 1px at 25% 10%, #fff, transparent),
+      radial-gradient(1px 1px at 40% 30%, #eee, transparent),
+      radial-gradient(1px 1px at 55% 15%, #fff, transparent),
+      radial-gradient(1px 1px at 70% 25%, #fff, transparent),
+      radial-gradient(1px 1px at 85% 12%, #ddd, transparent),
+      radial-gradient(1px 1px at 15% 40%, #fff, transparent),
+      radial-gradient(1px 1px at 60% 35%, #fff, transparent),
+      radial-gradient(1px 1px at 90% 30%, #fff, transparent),
+      radial-gradient(1px 1px at 33% 5%, #fff, transparent),
+      radial-gradient(1px 1px at 78% 45%, #eee, transparent);
+  }
+  .tod-night .stars { opacity: 0.9; }
+
+  /* Celestial body (sun/moon) */
+  .celestial {
+    position: absolute;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    transition: all 2s ease, box-shadow 2s ease;
+    top: 12%;
+    left: 70%;
+  }
+  .tod-dawn .celestial {
+    background: radial-gradient(circle at 35% 35%, #ffe6c2, #ff9a5a 70%);
+    box-shadow: 0 0 80px 20px rgba(255, 154, 90, 0.6);
+    top: 35%;
+    left: 75%;
+  }
+  .tod-day .celestial {
+    background: radial-gradient(circle at 35% 35%, #fffbe0, #ffe066 70%);
+    box-shadow: 0 0 100px 30px rgba(255, 224, 102, 0.7);
+    top: 10%;
+    left: 75%;
+  }
+  .tod-dusk .celestial {
+    background: radial-gradient(circle at 35% 35%, #ffd1b3, #e87b4f 70%);
+    box-shadow: 0 0 90px 25px rgba(232, 123, 79, 0.6);
+    top: 45%;
+    left: 12%;
+  }
+  .tod-night .celestial {
+    background: radial-gradient(circle at 35% 35%, #f5f3e7, #c4c2b3 70%);
+    box-shadow: 0 0 60px 15px rgba(245, 243, 231, 0.4);
+    top: 12%;
+    left: 70%;
+  }
+  /* Moon crater shading */
+  .tod-night .celestial::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 65% 35%, rgba(0,0,0,0.12) 8px, transparent 9px),
+      radial-gradient(circle at 40% 60%, rgba(0,0,0,0.10) 6px, transparent 7px),
+      radial-gradient(circle at 70% 70%, rgba(0,0,0,0.10) 5px, transparent 6px);
+  }
+
+  /* Mountains (background) - SVG-like with clip-path */
+  .mountains {
+    position: absolute;
+    bottom: 38%;
+    left: 0;
+    width: 100%;
+    height: 35%;
+  }
+  .mountain {
+    position: absolute;
+    bottom: 0;
+    width: 60%;
+    height: 100%;
+    transition: filter 2s ease, background 2s ease;
+  }
+  .mountain.back {
+    left: -5%;
+    clip-path: polygon(0% 100%, 8% 60%, 18% 75%, 28% 35%, 40% 55%, 52% 25%, 65% 50%, 78% 30%, 92% 60%, 100% 45%, 100% 100%);
+  }
+  .mountain.front {
+    left: 30%;
+    width: 75%;
+    height: 80%;
+    clip-path: polygon(0% 100%, 10% 50%, 22% 70%, 35% 30%, 48% 55%, 60% 20%, 75% 45%, 88% 25%, 100% 50%, 100% 100%);
+  }
+  .tod-dawn .mountain.back  { background: linear-gradient(to bottom, #6d5677, #3f3654); }
+  .tod-dawn .mountain.front { background: linear-gradient(to bottom, #4a3e5d, #2a2438); }
+  .tod-day .mountain.back   { background: linear-gradient(to bottom, #6a8caf, #3e5d77); }
+  .tod-day .mountain.front  { background: linear-gradient(to bottom, #4a6f8a, #2e4a5e); }
+  .tod-dusk .mountain.back  { background: linear-gradient(to bottom, #5a3e5c, #2e1f3a); }
+  .tod-dusk .mountain.front { background: linear-gradient(to bottom, #2e1f3a, #14101e); }
+  .tod-night .mountain.back { background: linear-gradient(to bottom, #1a2540, #0a1128); }
+  .tod-night .mountain.front{ background: linear-gradient(to bottom, #0a1128, #050811); }
+
+  /* Lake (foreground) */
+  .lake {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 38%;
+    transition: background 2s ease;
+    overflow: hidden;
+  }
+  .tod-dawn .lake  { background: linear-gradient(to bottom, #a07a90 0%, #6b5478 60%, #3d3050 100%); }
+  .tod-day .lake   { background: linear-gradient(to bottom, #4a8db5 0%, #2e6385 60%, #1a425e 100%); }
+  .tod-dusk .lake  { background: linear-gradient(to bottom, #6b3d50 0%, #3a2238 60%, #14101e 100%); }
+  .tod-night .lake { background: linear-gradient(to bottom, #1a2540 0%, #0a1128 60%, #04081a 100%); }
+
+  /* Reflection shimmer */
+  .lake::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 20px,
+        rgba(255,255,255,0.04) 20px,
+        rgba(255,255,255,0.04) 22px
+      );
+    animation: shimmer 8s linear infinite;
+  }
+  @keyframes shimmer {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+
+  /* Reflected celestial body */
+  .reflection {
+    position: absolute;
+    width: 90px;
+    height: 30px;
+    border-radius: 50%;
+    top: 4%;
+    transition: all 2s ease;
+    filter: blur(3px);
+    opacity: 0.45;
+  }
+  .tod-dawn .reflection  { background: radial-gradient(ellipse, #ff9a5a, transparent 70%); left: 72%; }
+  .tod-day .reflection   { background: radial-gradient(ellipse, #ffe066, transparent 70%); left: 72%; }
+  .tod-dusk .reflection  { background: radial-gradient(ellipse, #e87b4f, transparent 70%); left: 9%; }
+  .tod-night .reflection { background: radial-gradient(ellipse, #f5f3e7, transparent 70%); left: 67%; }
+
+  /* ---------- Breathing guide ---------- */
+  .breathing-area {
+    position: absolute;
+    top: 55%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    z-index: 5;
+  }
+  .breathing-area.active { opacity: 1; }
+
+  .instruction {
+    font-size: 28px;
+    font-weight: 300;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.5);
+    margin-bottom: 8px;
+    min-height: 36px;
+  }
+  .timer {
+    font-size: 20px;
+    font-weight: 200;
+    opacity: 0.8;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    margin-bottom: 30px;
+    min-height: 28px;
+  }
+  .orb {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.95), rgba(180,220,255,0.4) 60%, rgba(120,180,230,0.1));
+    box-shadow:
+      0 0 40px 10px rgba(255,255,255,0.3),
+      inset 0 0 20px rgba(255,255,255,0.4);
+    transition: transform 0.1s linear;
+  }
+
+  /* ---------- Controls panel ---------- */
+  .panel {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 280px;
+    background: rgba(0,0,0,0.35);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 16px;
+    padding: 20px;
+    z-index: 10;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+  }
+  .panel.collapsed {
+    transform: translateX(calc(100% + 30px));
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .title {
+    font-size: 22px;
+    font-weight: 300;
+    letter-spacing: 8px;
+    text-align: center;
+    margin-bottom: 20px;
+    text-transform: uppercase;
+  }
+
+  .section {
+    margin-bottom: 18px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .section-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    opacity: 0.7;
+    margin-bottom: 10px;
+  }
+
+  /* Time-of-day buttons */
+  .tod-buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .tod-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #fff;
+    padding: 8px 4px;
+    border-radius: 8px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+  }
+  .tod-btn:hover { background: rgba(255,255,255,0.18); }
+  .tod-btn.active {
+    background: rgba(255,255,255,0.3);
+    border-color: rgba(255,255,255,0.5);
+  }
+
+  /* Toggle switch */
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .toggle {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 11px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle.on { background: rgba(120,200,255,0.6); }
+  .toggle::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(18px); }
+
+  /* Slider */
+  .slider-row {
+    margin-top: 8px;
+  }
+  .slider-row .slider-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    opacity: 0.7;
+    margin-bottom: 4px;
+  }
+  input[type="range"] {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+  }
+  input[type="range"]:disabled::-webkit-slider-thumb { opacity: 0.4; }
+  input[type="range"]:disabled { opacity: 0.4; }
+
+  /* Toggle panel button */
+  .panel-toggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 44px;
+    height: 44px;
+    background: rgba(0,0,0,0.35);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 50%;
+    color: #fff;
+    cursor: pointer;
+    z-index: 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .panel-toggle.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .panel-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    border: none;
+    color: rgba(255,255,255,0.6);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .panel-close:hover { color: #fff; }
+</style>
+</head>
+<body>
+
+<div id="scene" class="tod-day">
+  <div class="stars"></div>
+  <div class="celestial"></div>
+  <div class="mountains">
+    <div class="mountain back"></div>
+    <div class="mountain front"></div>
+  </div>
+  <div class="lake">
+    <div class="reflection"></div>
+  </div>
+
+  <div class="breathing-area" id="breathingArea">
+    <div class="instruction" id="instruction">BREATHE IN</div>
+    <div class="timer" id="timer">4</div>
+    <div class="orb" id="orb"></div>
+  </div>
+</div>
+
+<button class="panel-toggle" id="panelToggle" aria-label="Show controls">☰</button>
+
+<div class="panel" id="panel">
+  <button class="panel-close" id="panelClose" aria-label="Hide controls">✕</button>
+  <div class="title">Rest</div>
+
+  <div class="section">
+    <div class="section-label">Time of day</div>
+    <div class="tod-buttons">
+      <button class="tod-btn" data-tod="dawn">Dawn</button>
+      <button class="tod-btn active" data-tod="day">Day</button>
+      <button class="tod-btn" data-tod="dusk">Dusk</button>
+      <button class="tod-btn" data-tod="night">Night</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="toggle-row">
+      <div class="section-label" style="margin-bottom:0;">Wind chimes</div>
+      <div class="toggle" id="chimesToggle"></div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-label"><span>Volume</span><span id="volumeVal">50%</span></div>
+      <input type="range" id="volumeSlider" min="0" max="100" value="50" disabled />
+    </div>
+    <div class="slider-row">
+      <div class="slider-label"><span>Wind speed</span><span id="windVal">5</span></div>
+      <input type="range" id="windSlider" min="1" max="10" value="5" disabled />
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="toggle-row">
+      <div class="section-label" style="margin-bottom:0;">Breathing guide</div>
+      <div class="toggle" id="breathingToggle"></div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-label"><span>Seconds per phase</span><span id="secondsVal">4</span></div>
+      <input type="range" id="secondsSlider" min="4" max="10" value="4" />
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============== Scene: time of day ============== */
+const scene = document.getElementById("scene");
+const todButtons = document.querySelectorAll(".tod-btn");
+todButtons.forEach(btn => {
+  btn.addEventListener("click", () => {
+    todButtons.forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    scene.className = "tod-" + btn.dataset.tod;
+  });
+});
+
+/* ============== Panel show/hide ============== */
+const panel = document.getElementById("panel");
+const panelToggle = document.getElementById("panelToggle");
+const panelClose = document.getElementById("panelClose");
+panelClose.addEventListener("click", () => {
+  panel.classList.add("collapsed");
+  panelToggle.classList.add("visible");
+});
+panelToggle.addEventListener("click", () => {
+  panel.classList.remove("collapsed");
+  panelToggle.classList.remove("visible");
+});
+
+/* ============== Wind chimes (Web Audio) ============== */
+const chimesToggle = document.getElementById("chimesToggle");
+const volumeSlider = document.getElementById("volumeSlider");
+const windSlider = document.getElementById("windSlider");
+const volumeVal = document.getElementById("volumeVal");
+const windVal = document.getElementById("windVal");
+
+let audioCtx = null;
+let masterGain = null;
+let chimesOn = false;
+let chimeTimeout = null;
+
+// Pentatonic-ish chime frequencies (peaceful)
+const chimeNotes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
+
+function ensureAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = parseInt(volumeSlider.value, 10) / 100;
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+}
+
+function playChime() {
+  if (!chimesOn || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const freq = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
+
+  const osc = audioCtx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.value = freq;
+
+  // Slight detuned second osc for richness
+  const osc2 = audioCtx.createOscillator();
+  osc2.type = "sine";
+  osc2.frequency.value = freq * 2;
+
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.4, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
+
+  const gain2 = audioCtx.createGain();
+  gain2.gain.setValueAtTime(0, now);
+  gain2.gain.linearRampToValueAtTime(0.12, now + 0.02);
+  gain2.gain.exponentialRampToValueAtTime(0.001, now + 2.5);
+
+  osc.connect(gain).connect(masterGain);
+  osc2.connect(gain2).connect(masterGain);
+
+  osc.start(now);
+  osc2.start(now);
+  osc.stop(now + 4);
+  osc2.stop(now + 3);
+}
+
+function scheduleNextChime() {
+  if (!chimesOn) return;
+  // Wind speed 1..10 → average interval from 6s (slow) to 0.4s (fast)
+  const wind = parseInt(windSlider.value, 10);
+  const baseInterval = 6500 - (wind - 1) * 670; // ms
+  const jitter = baseInterval * 0.6;
+  const next = Math.max(150, baseInterval - jitter / 2 + Math.random() * jitter);
+
+  // Sometimes play 2-3 chimes in quick succession (cluster)
+  const cluster = Math.random() < 0.3 + wind * 0.04 ? 2 + Math.floor(Math.random() * 2) : 1;
+  for (let i = 0; i < cluster; i++) {
+    setTimeout(playChime, i * (80 + Math.random() * 200));
+  }
+
+  chimeTimeout = setTimeout(scheduleNextChime, next);
+}
+
+chimesToggle.addEventListener("click", () => {
+  chimesOn = !chimesOn;
+  chimesToggle.classList.toggle("on", chimesOn);
+  volumeSlider.disabled = !chimesOn;
+  windSlider.disabled = !chimesOn;
+  if (chimesOn) {
+    ensureAudio();
+    scheduleNextChime();
+  } else {
+    if (chimeTimeout) clearTimeout(chimeTimeout);
+    chimeTimeout = null;
+  }
+});
+
+volumeSlider.addEventListener("input", () => {
+  const v = parseInt(volumeSlider.value, 10);
+  volumeVal.textContent = v + "%";
+  if (masterGain) masterGain.gain.value = v / 100;
+});
+windSlider.addEventListener("input", () => {
+  windVal.textContent = windSlider.value;
+});
+
+/* ============== Breathing guide ============== */
+const breathingToggle = document.getElementById("breathingToggle");
+const secondsSlider = document.getElementById("secondsSlider");
+const secondsVal = document.getElementById("secondsVal");
+const breathingArea = document.getElementById("breathingArea");
+const instructionEl = document.getElementById("instruction");
+const timerEl = document.getElementById("timer");
+const orb = document.getElementById("orb");
+
+const PHASES = [
+  { label: "BREATHE IN", scale: 2.2 },  // grow
+  { label: "HOLD",       scale: 2.2 },  // hold large
+  { label: "BREATHE OUT",scale: 1.0 },  // shrink
+  { label: "HOLD",       scale: 1.0 },  // hold small
+];
+
+let breathingOn = false;
+let phaseIdx = 0;
+let phaseStart = 0;
+let phaseDuration = 4000;
+let rafId = null;
+
+secondsSlider.addEventListener("input", () => {
+  secondsVal.textContent = secondsSlider.value;
+  phaseDuration = parseInt(secondsSlider.value, 10) * 1000;
+});
+
+function startBreathing() {
+  phaseIdx = 0;
+  phaseStart = performance.now();
+  phaseDuration = parseInt(secondsSlider.value, 10) * 1000;
+  // Initialize orb at the starting scale (end of previous "HOLD small" → 1.0)
+  orb.style.transform = "scale(1)";
+  rafId = requestAnimationFrame(tickBreathing);
+}
+
+function stopBreathing() {
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  orb.style.transform = "scale(1)";
+}
+
+function tickBreathing(now) {
+  const elapsed = now - phaseStart;
+  const t = Math.min(1, elapsed / phaseDuration);
+
+  const phase = PHASES[phaseIdx];
+  const prevPhase = PHASES[(phaseIdx + PHASES.length - 1) % PHASES.length];
+  const fromScale = prevPhase.scale;
+  const toScale = phase.scale;
+  const scale = fromScale + (toScale - fromScale) * t;
+  orb.style.transform = `scale(${scale.toFixed(3)})`;
+
+  instructionEl.textContent = phase.label;
+  const remaining = Math.max(1, Math.ceil((phaseDuration - elapsed) / 1000));
+  timerEl.textContent = remaining;
+
+  if (elapsed >= phaseDuration) {
+    phaseIdx = (phaseIdx + 1) % PHASES.length;
+    phaseStart = now;
+    phaseDuration = parseInt(secondsSlider.value, 10) * 1000;
+  }
+
+  if (breathingOn) rafId = requestAnimationFrame(tickBreathing);
+}
+
+breathingToggle.addEventListener("click", () => {
+  breathingOn = !breathingOn;
+  breathingToggle.classList.toggle("on", breathingOn);
+  breathingArea.classList.toggle("active", breathingOn);
+  if (breathingOn) startBreathing();
+  else stopBreathing();
+});
+</script>
+</body>
+</html>
